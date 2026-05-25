@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HyperFrames Studio</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Sarabun:wght@300;400;500;600&display=swap');
+:root {
+  /* Warm dark theme — สบายตา */
+  --bg:   #1a1814;
+  --bg2:  #211e1a;
+  --bg3:  #2a2620;
+  --bg4:  #332e27;
+  --border:  rgba(255,220,160,0.08);
+  --border2: rgba(255,220,160,0.15);
+  --accent:  #e8a14a;
+  --accent2: #f4bf72;
+  --accent-dim: rgba(232,161,74,0.13);
+  --text:  #f0ead8;
+  --text2: #a89880;
+  --text3: #665e50;
+  --green: #6ec99a;
+  --green-dim: rgba(110,201,154,0.12);
+  --red:   #e07878;
+  --red-dim: rgba(224,120,120,0.12);
+  --amber: #e8c96a;
+  --amber-dim: rgba(232,201,106,0.12);
+  --blue:  #6aabe8;
+  --mono: 'JetBrains Mono',monospace;
+  --sans: 'Sarabun',sans-serif;
+  --radius: 7px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);display:flex;flex-direction:column;height:100vh;}
+
+/* ── Header ── */
+header{
+  display:flex;align-items:center;gap:12px;
+  padding:0 16px;height:48px;flex-shrink:0;
+  background:var(--bg2);border-bottom:1px solid var(--border);
+}
+.logo{display:flex;align-items:center;gap:9px}
+.logo-icon{width:26px;height:26px;background:var(--accent);border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.logo-text{font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--text)}
+.logo-sub{font-size:10px;color:var(--text3);font-family:var(--mono)}
+.hspacer{flex:1}
+.ws-badge{display:flex;align-items:center;gap:6px;padding:3px 10px;border-radius:20px;background:var(--bg3);border:1px solid var(--border)}
+.ws-dot{width:6px;height:6px;border-radius:50%;background:var(--text3);transition:background .3s;flex-shrink:0}
+.ws-dot.on{background:var(--green);box-shadow:0 0 5px var(--green)}
+.ws-dot.err{background:var(--red)}
+.ws-label{font-size:11px;color:var(--text2);font-family:var(--mono)}
+
+/* ── App layout — resizable ── */
+.app{
+  flex:1;
+  display:flex;
+  flex-direction:row;
+  overflow:hidden;
+  min-height:0;
+}
+
+/* Sidebar */
+.sidebar{
+  width:260px;min-width:180px;max-width:420px;
+  flex-shrink:0;background:var(--bg2);
+  display:flex;flex-direction:column;
+  overflow-y:auto;overflow-x:hidden;
+  border-right:1px solid var(--border);
+}
+/* Resizer */
+.resizer{
+  width:5px;flex-shrink:0;cursor:col-resize;
+  background:var(--border);transition:background .15s;
+  position:relative;z-index:10;
+}
+.resizer:hover,.resizer.dragging{background:var(--accent);opacity:.7}
+
+/* Main */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:300px;}
+
+/* Sidebar sections */
+.section{padding:12px 14px;border-bottom:1px solid var(--border)}
+.sec-title{font-size:9px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);margin-bottom:9px;font-family:var(--mono)}
+label{display:block;font-size:11px;color:var(--text2);margin-bottom:3px;margin-top:8px}
+label:first-of-type{margin-top:0}
+input[type=text],input[type=number],select,textarea{
+  width:100%;background:var(--bg3);border:1px solid var(--border);
+  border-radius:var(--radius);color:var(--text);
+  font-family:var(--mono);font-size:11px;padding:5px 8px;outline:none;
+  transition:border-color .18s;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+select option{background:var(--bg2)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+
+/* Path row */
+.path-row{display:flex;gap:5px;align-items:center}
+.path-row input{flex:1;min-width:0}
+.btn-icon{
+  flex-shrink:0;width:28px;height:28px;
+  background:var(--bg3);border:1px solid var(--border2);
+  border-radius:var(--radius);color:var(--text2);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:all .18s;padding:0;
+}
+.btn-icon:hover{border-color:var(--accent);color:var(--accent2);background:var(--accent-dim)}
+.hint{font-size:10px;color:var(--text3);font-family:var(--mono);margin-top:4px;line-height:1.6}
+.status-dot{width:6px;height:6px;border-radius:50%;background:var(--text3);flex-shrink:0;margin:0 2px;transition:background .3s}
+.status-dot.on{background:var(--green);box-shadow:0 0 4px var(--green)}
+.status-dot.err{background:var(--red)}
+
+/* Prompt area */
+.prompt-area{
+  padding:12px 16px;border-bottom:1px solid var(--border);
+  background:var(--bg2);flex-shrink:0;
+}
+.prompt-label{font-size:9px;color:var(--text3);font-family:var(--mono);margin-bottom:6px;letter-spacing:.1em;text-transform:uppercase}
+.prompt-box{display:flex;gap:9px;align-items:flex-end}
+.prompt-input{
+  flex:1;background:var(--bg3);border:1px solid var(--border);
+  border-radius:var(--radius);color:var(--text);font-family:var(--sans);font-size:13px;
+  padding:8px 12px;outline:none;resize:vertical;min-height:54px;
+  line-height:1.6;transition:border-color .18s;
+}
+.prompt-input:focus{border-color:var(--accent)}
+.prompt-input::placeholder{color:var(--text3)}
+.btn-gen{
+  padding:0 18px;height:40px;background:var(--accent);border:none;
+  border-radius:var(--radius);color:#1a1410;font-family:var(--sans);
+  font-size:13px;font-weight:600;cursor:pointer;
+  display:flex;align-items:center;gap:7px;white-space:nowrap;
+  transition:all .18s;
+}
+.btn-gen:hover{background:var(--accent2)}
+.btn-gen:disabled{background:var(--bg4);color:var(--text3);cursor:not-allowed}
+
+/* Pipeline */
+.pipeline{
+  padding:10px 16px;border-bottom:1px solid var(--border);
+  background:var(--bg);flex-shrink:0;
+}
+.pipe-steps{display:flex;align-items:center}
+.step{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
+.step-icon{
+  width:24px;height:24px;border-radius:50%;background:var(--bg3);
+  border:1px solid var(--border);display:flex;align-items:center;justify-content:center;
+  font-size:10px;flex-shrink:0;transition:all .3s;font-family:var(--mono);color:var(--text3);
+}
+.step-info{flex:1;min-width:0}
+.step-name{font-size:10px;font-weight:500;color:var(--text2)}
+.step-detail{font-size:9px;color:var(--text3);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.step-line{flex-shrink:0;width:14px;height:1px;background:var(--border)}
+.step.active .step-icon{background:var(--accent-dim);border-color:var(--accent);color:var(--accent2);animation:pulse 1.5s infinite}
+.step.done   .step-icon{background:var(--green-dim);border-color:var(--green);color:var(--green)}
+.step.error  .step-icon{background:var(--red-dim);border-color:var(--red);color:var(--red)}
+.step.active .step-name{color:var(--accent2)}
+.step.done   .step-name{color:var(--green)}
+.step.error  .step-name{color:var(--red)}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(232,161,74,.4)}50%{box-shadow:0 0 0 5px rgba(232,161,74,0)}}
+.pbar-wrap{margin-top:8px;height:2px;background:var(--bg3);border-radius:2px;overflow:hidden}
+.pbar{height:100%;background:var(--accent);border-radius:2px;width:0%;transition:width .4s ease}
+.pbar.done{background:var(--green)}.pbar.error{background:var(--red)}
+
+/* Output area — vertical resizable */
+.output-area{flex:1;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+.tabs{
+  display:flex;padding:0 16px;border-bottom:1px solid var(--border);
+  background:var(--bg2);gap:2px;flex-shrink:0;
+}
+.tab{
+  padding:8px 13px;font-size:11px;font-family:var(--mono);color:var(--text3);
+  cursor:pointer;border-bottom:2px solid transparent;
+  transition:all .18s;margin-bottom:-1px;display:flex;align-items:center;gap:5px;
+}
+.tab:hover{color:var(--text2)}
+.tab.active{color:var(--accent2);border-bottom-color:var(--accent)}
+.tab-badge{background:var(--accent-dim);color:var(--accent2);font-size:9px;padding:1px 5px;border-radius:3px}
+.tab-content{flex:1;overflow:auto;display:none;padding:12px 16px;min-height:0}
+.tab-content.active{display:flex;flex-direction:column;gap:9px}
+
+/* Log */
+.log{font-family:var(--mono);font-size:11px;line-height:1.85;color:var(--text2)}
+.ll{display:flex;gap:9px}
+.lt{color:var(--text3);flex-shrink:0;min-width:58px}
+.lm{flex:1;word-break:break-word}
+.lm.info{color:var(--text2)}.lm.success{color:var(--green)}.lm.error{color:var(--red)}
+.lm.warn{color:var(--amber)}.lm.accent{color:var(--accent2)}.lm.hf{color:var(--blue)}
+
+/* Code */
+.code-toolbar{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.code-block{
+  flex:1;background:var(--bg3);border:1px solid var(--border);
+  border-radius:var(--radius);padding:12px;font-family:var(--mono);
+  font-size:11px;color:var(--text2);overflow:auto;white-space:pre;
+  min-height:140px;line-height:1.7;
+}
+.btn-sm{
+  padding:4px 10px;background:transparent;border:1px solid var(--border2);
+  border-radius:5px;color:var(--text2);font-family:var(--mono);font-size:10px;
+  cursor:pointer;transition:all .18s;display:flex;align-items:center;gap:4px;
+}
+.btn-sm:hover{border-color:var(--accent);color:var(--accent2);background:var(--accent-dim)}
+.btn-sm.pri{background:var(--accent-dim);border-color:var(--accent);color:var(--accent2)}
+.btn-sm.grn{border-color:var(--green);color:var(--green);background:var(--green-dim)}
+.btn-sm:disabled{opacity:.4;cursor:not-allowed}
+
+/* Video */
+.video-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;min-height:120px;gap:12px}
+.video-placeholder{text-align:center;color:var(--text3)}
+.video-placeholder p{font-size:12px;margin-top:9px}
+video{max-width:100%;max-height:320px;border-radius:var(--radius);border:1px solid var(--border)}
+.video-info{font-size:10px;font-family:var(--mono);color:var(--text2);display:flex;gap:14px}
+
+/* History */
+.history-list{display:flex;flex-direction:column;gap:3px;padding:4px 0}
+.hi{padding:6px 8px;border-radius:5px;cursor:pointer;transition:background .12s;border:1px solid transparent}
+.hi:hover{background:var(--bg3);border-color:var(--border)}
+.hi.active{background:var(--accent-dim);border-color:rgba(232,161,74,.3)}
+.hi-prompt{font-size:11px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hi-meta{font-size:9px;color:var(--text3);font-family:var(--mono);margin-top:2px}
+.badge{display:inline-block;font-size:9px;padding:1px 5px;border-radius:3px;margin-left:3px}
+.badge.ok{background:var(--green-dim);color:var(--green)}
+.badge.err{background:var(--red-dim);color:var(--red)}
+.empty-state{text-align:center;padding:18px 12px;color:var(--text3);font-size:11px;line-height:1.8}
+
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--text3)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#1a1410" stroke-width="1.8">
+        <rect x="2" y="2" width="12" height="9" rx="2"/>
+        <path d="M5 14h6M8 11v3M5.5 6l2 2 3-3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <span class="logo-text">HyperFrames Studio</span>
+    <span class="logo-sub">v3</span>
+  </div>
+  <div class="hspacer"></div>
+  <div class="ws-badge">
+    <div class="ws-dot" id="wsDot"></div>
+    <span class="ws-label" id="wsLabel">กำลังเชื่อมต่อ...</span>
+  </div>
+</header>
+
+<div class="app">
+  <!-- Sidebar -->
+  <div class="sidebar" id="sidebar">
+
+    <div class="section">
+      <div class="sec-title">Server</div>
+      <label>Backend URL</label>
+      <div class="path-row">
+        <input type="text" id="serverUrl" value="http://localhost:3737"/>
+        <button class="btn-icon" onclick="connectWS()" title="reconnect">
+          <svg width="12" height="12" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.4">
+            <path d="M2 6.5A4.5 4.5 0 0111 6.5M11 3v3.5H7.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="sec-title">Ollama</div>
+      <label>Host URL</label>
+      <div class="path-row">
+        <input type="text" id="ollamaHost" value="http://100.94.37.18:11434"/>
+        <button class="btn-icon" onclick="testOllama()" title="โหลด models">
+          <svg width="12" height="12" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.4">
+            <path d="M2 6.5A4.5 4.5 0 0111 6.5M11 3v3.5H7.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+      <label>Model</label>
+      <div class="path-row">
+        <select id="ollamaModel" style="flex:1"><option value="qwen3.6:35b">qwen3.6:35b</option></select>
+        <div class="status-dot" id="ollamaDot"></div>
+      </div>
+      <div class="hint" id="ollamaHint">กด 🔄 เพื่อโหลด models</div>
+    </div>
+
+    <div class="section">
+      <div class="sec-title">ComfyUI</div>
+      <label>Host IP</label>
+      <div class="path-row">
+        <input type="text" id="comfyHost" value="100.94.37.22" placeholder="IP address"/>
+        <input type="number" id="comfyPort" value="8188" style="width:62px;flex-shrink:0" placeholder="port"/>
+        <button class="btn-icon" onclick="testComfy()" title="เชื่อมต่อ ComfyUI">
+          <svg width="12" height="12" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.4">
+            <path d="M2 6.5A4.5 4.5 0 0111 6.5M11 3v3.5H7.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+      <label>Model</label>
+      <select id="comfyModel"><option value="flux1-schnell-fp8.safetensors">flux1-schnell-fp8.safetensors</option></select>
+      <div class="hint" id="comfyHint">กด 🔄 เพื่อโหลด models</div>
+    </div>
+
+    <div class="section">
+      <div class="sec-title">TTS (เสียงพากย์)</div>
+      <label>Host IP (เครื่อง ComfyUI)</label>
+      <div class="path-row">
+        <input type="text" id="ttsHost" value="100.94.37.22" placeholder="IP address"/>
+        <input type="number" id="ttsPort" value="8189" style="width:62px;flex-shrink:0" placeholder="port"/>
+        <button class="btn-icon" onclick="testTts()" title="ทดสอบ TTS">
+          <svg width="12" height="12" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.4">
+            <path d="M2 6.5A4.5 4.5 0 0111 6.5M11 3v3.5H7.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+      <label>Voice</label>
+      <select id="ttsVoice">
+        <option value="th-TH-PremwadeeNeural">th-TH-PremwadeeNeural (หญิง) ★</option>
+        <option value="th-TH-NiwatNeural">th-TH-NiwatNeural (ชาย)</option>
+        <option value="th-TH-AcharaNeural">th-TH-AcharaNeural (หญิง ทางการ)</option>
+      </select>
+      <label>ความเร็ว</label>
+      <select id="ttsRate">
+        <option value="-10%">ช้า (-10%)</option>
+        <option value="+0%" selected>ปกติ (0%)</option>
+        <option value="+10%">เร็ว (+10%)</option>
+        <option value="+20%">เร็วมาก (+20%)</option>
+      </select>
+      <div class="hint" id="ttsHint">กด 🔄 เพื่อทดสอบ TTS server</div>
+    </div>
+
+    <div class="section">
+      <div class="sec-title">Video</div>
+      <label>ความละเอียด</label>
+      <select id="resolution">
+        <option value="1920x1080">1920×1080 (16:9 FHD)</option>
+        <option value="1280x720">1280×720 (16:9 HD)</option>
+        <option value="1080x1920">1080×1920 (9:16 Vertical)</option>
+        <option value="1080x1080">1080×1080 (1:1 Square)</option>
+      </select>
+      <div class="row2">
+        <div><label>ระยะเวลา (วิ)</label><input type="number" id="duration" value="30" min="5" max="300"/></div>
+        <div><label>FPS</label><input type="number" id="fps" value="30" min="24" max="60"/></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="sec-title">Paths</div>
+      <label>Project Dir</label>
+      <div class="path-row">
+        <input type="text" id="projectDir" value="./hf-project"/>
+        <button class="btn-icon" onclick="browseFolderInput('projectDir')" title="Browse">
+          <svg width="12" height="12" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.4">
+            <path d="M1 3.5h4l1.5 1.5H12v6H1z" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+      <label>Output Dir</label>
+      <div class="path-row">
+        <input type="text" id="outputDir" value="./hf-output"/>
+        <button class="btn-icon" onclick="browseFolderInput('outputDir')" title="Browse">
+          <svg width="12" height="12" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.4">
+            <path d="M1 3.5h4l1.5 1.5H12v6H1z" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="section" style="border-bottom:none;flex:1">
+      <div class="sec-title">ประวัติ</div>
+      <div class="history-list" id="historyList">
+        <div class="empty-state">ยังไม่มีประวัติ<br>เริ่มสร้างวิดีโอแรก!</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Resizer (sidebar ↔ main) -->
+  <div class="resizer" id="resizerV" title="ลากเพื่อปรับขนาด"></div>
+
+  <!-- Main -->
+  <div class="main">
+    <!-- Prompt -->
+    <div class="prompt-area">
+      <div class="prompt-label">Prompt — อธิบายวิดีโอที่ต้องการ</div>
+      <div class="prompt-box">
+        <textarea class="prompt-input" id="promptInput"
+          placeholder="เช่น: วิดีโอ YouTube เรื่องจุดกำเนิดของกาแฟ 30 วินาที flat illustration สไตล์ subtitle ภาษาไทย"></textarea>
+        <button class="btn-gen" id="btnGen" onclick="startPipeline()">
+          <svg width="14" height="14" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M3 7.5h9M9 4l3 3.5-3 3.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Generate & Render
+        </button>
+      </div>
+    </div>
+
+    <!-- Pipeline -->
+    <div class="pipeline">
+      <div class="pipe-steps">
+        <div class="step" id="s-ollama">
+          <div class="step-icon">1</div>
+          <div class="step-info"><div class="step-name">Ollama</div><div class="step-detail" id="sd-ollama">รอ</div></div>
+        </div>
+        <div class="step-line"></div>
+        <div class="step" id="s-html">
+          <div class="step-icon">2</div>
+          <div class="step-info"><div class="step-name">ComfyUI</div><div class="step-detail" id="sd-html">รอ</div></div>
+        </div>
+        <div class="step-line"></div>
+        <div class="step" id="s-lint">
+          <div class="step-icon">3</div>
+          <div class="step-info"><div class="step-name">HTML</div><div class="step-detail" id="sd-lint">รอ</div></div>
+        </div>
+        <div class="step-line"></div>
+        <div class="step" id="s-render">
+          <div class="step-icon">4</div>
+          <div class="step-info"><div class="step-name">Render</div><div class="step-detail" id="sd-render">รอ</div></div>
+        </div>
+        <div class="step-line"></div>
+        <div class="step" id="s-done">
+          <div class="step-icon">✓</div>
+          <div class="step-info"><div class="step-name">Output</div><div class="step-detail" id="sd-done">รอ</div></div>
+        </div>
+      </div>
+      <div class="pbar-wrap"><div class="pbar" id="pbar"></div></div>
+    </div>
+
+    <!-- Output -->
+    <div class="output-area">
+      <div class="tabs">
+        <div class="tab active" onclick="showTab('log')" id="tab-log">
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4">
+            <path d="M2 3h8M2 6h6M2 9h4" stroke-linecap="round"/>
+          </svg>Log
+        </div>
+        <div class="tab" onclick="showTab('code')" id="tab-code">
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4">
+            <path d="M3.5 3.5L1.5 6l2 2.5M8.5 3.5L10.5 6l-2 2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>HTML
+          <span class="tab-badge" id="codeInfo" style="display:none"></span>
+        </div>
+        <div class="tab" onclick="showTab('video')" id="tab-video">
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4">
+            <rect x="1" y="2" width="7" height="8" rx="1.5"/>
+            <path d="M8 4.5l3-1.5v6L8 7.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>Video
+          <span class="tab-badge" id="videoBadge" style="display:none">ใหม่</span>
+        </div>
+      </div>
+
+      <div class="tab-content active" id="content-log">
+        <div class="log" id="logOutput">
+          <div class="ll"><span class="lt">--:--:--</span><span class="lm accent">HyperFrames Studio v3 พร้อมใช้งาน</span></div>
+          <div class="ll"><span class="lt">--:--:--</span><span class="lm info">รอ WebSocket เชื่อมต่อ backend...</span></div>
+        </div>
+      </div>
+
+      <div class="tab-content" id="content-code">
+        <div class="code-toolbar">
+          <span style="font-size:11px;color:var(--text2);font-family:var(--mono)">index.html</span>
+          <div style="flex:1"></div>
+          <button class="btn-sm" id="btnCopy" onclick="copyCode()" disabled>Copy</button>
+          <button class="btn-sm pri" id="btnSave" onclick="saveHtml()" disabled>Download</button>
+          <button class="btn-sm grn" id="btnRenderOnly" onclick="renderOnly()" disabled>Re-render</button>
+        </div>
+        <div class="code-block" id="codeOutput">// HTML composition จะแสดงที่นี่...</div>
+      </div>
+
+      <div class="tab-content" id="content-video">
+        <div class="video-wrap" id="videoWrap">
+          <div class="video-placeholder">
+            <svg width="44" height="44" viewBox="0 0 52 52" fill="none" stroke="currentColor" stroke-width="1.3" style="opacity:.2">
+              <rect x="4" y="10" width="32" height="28" rx="4"/><path d="M36 20l12-7v26l-12-7"/>
+            </svg>
+            <p>วิดีโอจะแสดงที่นี่เมื่อ render เสร็จ</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ────────────────────────────────────────────
+let ws = null;
+let generatedHtml = '';
+let currentVideoFile = '';
+let history = [];
+let isRunning = false;
+let reconnectTimer = null;
+
+// ── WebSocket ─────────────────────────────────────────
+function getServerUrl() {
+  return document.getElementById('serverUrl').value.trim().replace(/\/$/, '');
+}
+
+function connectWS() {
+  const base = getServerUrl();
+  const wsUrl = base.replace(/^http/, 'ws') + '/ws';
+
+  if (ws) { try { ws.close(); } catch(e){} }
+
+  setWsStatus('connecting');
+  log('🔌 กำลังเชื่อมต่อ → ' + wsUrl, 'accent');
+
+  ws = new WebSocket(wsUrl);
+
+  ws.onopen = () => {
+    setWsStatus('on');
+    log('✓ เชื่อมต่อ backend สำเร็จ', 'success');
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  };
+
+  ws.onmessage = (e) => {
+    try { handleWsMsg(JSON.parse(e.data)); } catch(err){}
+  };
+
+  ws.onclose = () => {
+    setWsStatus('off');
+    log('⚠ WebSocket ปิด — reconnect ใน 3s...', 'warn');
+    reconnectTimer = setTimeout(connectWS, 3000);
+  };
+
+  ws.onerror = () => {
+    setWsStatus('err');
+  };
+}
+
+function setWsStatus(state) {
+  const dot   = document.getElementById('wsDot');
+  const label = document.getElementById('wsLabel');
+  dot.className = 'ws-dot' + (state === 'on' ? ' on' : state === 'err' ? ' err' : '');
+  label.textContent = state === 'on' ? 'Connected' : state === 'err' ? 'Error' : state === 'connecting' ? 'Connecting...' : 'Disconnected';
+}
+
+function handleWsMsg(msg) {
+  switch(msg.type) {
+    case 'connected':
+      log('Server: ' + (msg.ts || ''), 'accent'); break;
+    case 'log':
+      log(msg.text, msg.level || 'info'); break;
+    case 'progress':
+      setStep(msg.step, msg.state, msg.detail);
+      setProgress(msg.pct || 0);
+      break;
+    case 'html':
+      generatedHtml = msg.content || '';
+      showGeneratedHtml();
+      break;
+    case 'done':
+      currentVideoFile = msg.outputFile || '';
+      setProgress(100, 'done');
+      isRunning = false;
+      document.getElementById('btnGen').disabled = false;
+      document.getElementById('btnRenderOnly').disabled = false;
+      loadVideo(currentVideoFile, msg.sizeMb);
+      updateHistory('done');
+      showTab('video');
+      document.getElementById('videoBadge').style.display = '';
+      break;
+    case 'error':
+      setProgress(0, 'error');
+      isRunning = false;
+      document.getElementById('btnGen').disabled = false;
+      updateHistory('error');
+      break;
+  }
+}
+
+// ── UI helpers ─────────────────────────────────────────
+function now() {
+  return new Date().toLocaleTimeString('th-TH', { hour12: false });
+}
+
+function log(msg, type = 'info') {
+  const el   = document.getElementById('logOutput');
+  const line = document.createElement('div');
+  line.className = 'll';
+  line.innerHTML = `<span class="lt">${now()}</span><span class="lm ${type}">${esc(msg)}</span>`;
+  el.appendChild(line);
+  el.parentElement.scrollTop = el.parentElement.scrollHeight;
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function setStep(id, state, detail) {
+  const el = document.getElementById('s-' + id);
+  if (!el) return;
+  el.className = 'step ' + (state || '');
+  const dd = document.getElementById('sd-' + id);
+  if (dd && detail) dd.textContent = detail;
+}
+
+function setProgress(pct, state) {
+  const bar = document.getElementById('pbar');
+  bar.style.width = Math.min(100, pct) + '%';
+  bar.className = 'pbar' + (state ? ' ' + state : '');
+}
+
+function showTab(name) {
+  document.querySelectorAll('.tab, .tab-content').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-'     + name).classList.add('active');
+  document.getElementById('content-' + name).classList.add('active');
+}
+
+function resetSteps() {
+  ['ollama','html','lint','render','done'].forEach(s => setStep(s, '', 'รอ'));
+  setProgress(0);
+}
+
+// ── Folder Browse (File System Access API) ────────────
+async function browseFolderInput(fieldId) {
+  if (!('showDirectoryPicker' in window)) {
+    const el = document.getElementById(fieldId);
+    el.removeAttribute('readonly');
+    el.focus();
+    log('Browser นี้ไม่รองรับ folder picker — พิมพ์ path เองได้เลย', 'warn');
+    return;
+  }
+  try {
+    const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+    document.getElementById(fieldId).value = handle.name;
+    log(`✓ เลือกโฟลเดอร์: ${handle.name}`, 'success');
+    window['_fh_' + fieldId] = handle;
+  } catch(e) {
+    if (e.name !== 'AbortError') log('เลือกโฟลเดอร์ไม่ได้: ' + e.message, 'error');
+  }
+}
+
+// ── Ollama connect + load models ─────────────────────
+async function testOllama() {
+  const host = document.getElementById('ollamaHost').value.trim();
+  const dot  = document.getElementById('ollamaDot');
+  const hint = document.getElementById('ollamaHint');
+  const sel  = document.getElementById('ollamaModel');
+
+  dot.className = 'ws-dot';
+  hint.textContent = 'กำลังเชื่อมต่อ...';
+  log('🔗 เชื่อมต่อ Ollama → ' + host, 'info');
+
+  try {
+    const r = await fetch(host + '/api/tags', { signal: AbortSignal.timeout(6000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    const models = (d.models || []).map(m => m.name).sort();
+
+    if (!models.length) throw new Error('ไม่พบ model ใดๆ');
+
+    // จำ model ที่เลือกอยู่
+    const current = sel.value;
+
+    // อัปเดต dropdown
+    sel.innerHTML = models.map(m =>
+      `<option value="${m}" ${m === current ? 'selected' : ''}>${m}</option>`
+    ).join('');
+
+    // ถ้า model เดิมไม่อยู่ในรายการ → เลือก model แรก
+    if (!models.includes(current)) sel.value = models[0];
+
+    dot.className = 'ws-dot on';
+    hint.textContent = `✓ ${models.length} models พร้อมใช้งาน`;
+    log('✓ เชื่อมต่อสำเร็จ — ' + models.length + ' models', 'success');
+    log('Models: ' + models.slice(0, 8).join(', ') + (models.length > 8 ? '...' : ''), 'accent');
+
+  } catch(e) {
+    dot.className = 'ws-dot err';
+    hint.textContent = '✗ เชื่อมต่อไม่ได้: ' + e.message;
+    log('✗ Ollama เชื่อมต่อล้มเหลว: ' + e.message, 'error');
+    log('ตรวจสอบ OLLAMA_ORIGINS="*" และ OLLAMA_HOST="0.0.0.0:11434"', 'warn');
+  }
+}
+
+// ── ComfyUI test ──────────────────────────────────────
+async function testComfy() {
+  const host = document.getElementById('comfyHost').value.trim();
+  const port = document.getElementById('comfyPort').value.trim() || '8188';
+  const hint = document.getElementById('comfyHint');
+  const sel  = document.getElementById('comfyModel');
+
+  hint.textContent = `กำลังเชื่อมต่อ ${host}:${port}...`;
+  log(`🎨 ทดสอบ ComfyUI → ${host}:${port}`, 'info');
+  try {
+    const r = await fetch(`${getServerUrl()}/api/comfy/test?host=${encodeURIComponent(host)}&port=${port}`);
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || 'เชื่อมต่อไม่ได้');
+    log('✓ ComfyUI เชื่อมต่อสำเร็จ', 'success');
+
+    const mr = await fetch(`${getServerUrl()}/api/comfy/models?host=${encodeURIComponent(host)}&port=${port}`);
+    const md = await mr.json();
+    const models = md.models || [];
+    if (models.length) {
+      const cur = sel.value;
+      sel.innerHTML = models.map(m =>
+        `<option value="${m}" ${m===cur?'selected':''}>${m}</option>`
+      ).join('');
+      if (!models.includes(cur)) sel.value = models[0];
+      hint.textContent = `✓ ${models.length} models พร้อม`;
+      log(`Models: ${models.slice(0,5).join(', ')}`, 'accent');
+    } else {
+      hint.textContent = '⚠ ไม่พบ models — ต้องดาวน์โหลด Flux';
+      log('⚠ ไม่พบ checkpoint models ใน ComfyUI', 'warn');
+    }
+  } catch(e) {
+    hint.textContent = '✗ ComfyUI เชื่อมต่อไม่ได้';
+    log('✗ ComfyUI: ' + e.message, 'error');
+  }
+}
+
+
+// ── TTS test ──────────────────────────────────────────
+async function testTts() {
+  const host = document.getElementById('ttsHost').value.trim();
+  const port = document.getElementById('ttsPort').value.trim() || '8189';
+  const hint = document.getElementById('ttsHint');
+  hint.textContent = `กำลังเชื่อมต่อ ${host}:${port}...`;
+  log(`🔊 ทดสอบ TTS → ${host}:${port}`, 'info');
+  try {
+    const r = await fetch(`${getServerUrl()}/api/tts/test?host=${encodeURIComponent(host)}&port=${port}`);
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || 'เชื่อมต่อไม่ได้');
+    hint.textContent = '✓ TTS server พร้อมใช้งาน';
+    log('✓ TTS server พร้อมแล้ว', 'success');
+  } catch(e) {
+    hint.textContent = '✗ เชื่อมต่อไม่ได้ (pipeline จะ skip เสียง)';
+    log('✗ TTS: ' + e.message + ' — จะ render โดยไม่มีเสียง', 'warn');
+  }
+}
+
+async function startPipeline() {
+  const prompt = document.getElementById('promptInput').value.trim();
+  if (!prompt) { log('กรุณาใส่ prompt ก่อน', 'warn'); return; }
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    log('ยังไม่ได้เชื่อมต่อ backend — กำลัง reconnect...', 'warn');
+    connectWS(); return;
+  }
+
+  const [width, height] = document.getElementById('resolution').value.split('x').map(Number);
+  const opts = {
+    prompt,
+    width, height,
+    duration:    parseInt(document.getElementById('duration').value) || 30,
+    fps:         parseInt(document.getElementById('fps').value) || 30,
+    ollamaHost:  document.getElementById('ollamaHost').value.trim(),
+    ollamaModel: document.getElementById('ollamaModel').value.trim(),
+    comfyHost:   document.getElementById('comfyHost').value.trim(),
+    comfyPort:   parseInt(document.getElementById('comfyPort').value) || 8188,
+    comfyModel:  document.getElementById('comfyModel').value.trim(),
+    ttsHost:     document.getElementById('ttsHost').value.trim(),
+    ttsPort:     parseInt(document.getElementById('ttsPort').value) || 8189,
+    ttsVoice:    document.getElementById('ttsVoice').value.trim(),
+    ttsRate:     document.getElementById('ttsRate').value.trim(),
+    projectDir:  document.getElementById('projectDir').value.trim(),
+    outputDir:   document.getElementById('outputDir').value.trim(),
+  };
+
+  isRunning = true;
+  generatedHtml = '';
+  currentVideoFile = '';
+  document.getElementById('btnGen').disabled = true;
+  document.getElementById('btnCopy').disabled = true;
+  document.getElementById('btnSave').disabled = true;
+  document.getElementById('btnRenderOnly').disabled = true;
+  document.getElementById('codeInfo').style.display = 'none';
+  document.getElementById('videoBadge').style.display = 'none';
+  document.getElementById('codeOutput').textContent = '// กำลัง generate...';
+  resetSteps();
+  showTab('log');
+  addHistory(prompt);
+
+  log('─'.repeat(44), 'info');
+  log('เริ่ม pipeline: "' + prompt.slice(0,60) + (prompt.length>60?'...':'"'), 'accent');
+
+  try {
+    const r = await fetch(getServerUrl() + '/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(opts)
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    log('✓ ส่ง pipeline request แล้ว — รอ progress ผ่าน WebSocket', 'success');
+  } catch(e) {
+    log('✗ ส่ง request ล้มเหลว: ' + e.message, 'error');
+    isRunning = false;
+    document.getElementById('btnGen').disabled = false;
+  }
+}
+
+// ── Re-render only ────────────────────────────────────
+async function renderOnly() {
+  if (!ws || ws.readyState !== WebSocket.OPEN) { log('ยังไม่ได้เชื่อมต่อ backend', 'warn'); return; }
+  const opts = {
+    projectDir: document.getElementById('projectDir').value.trim(),
+    outputDir:  document.getElementById('outputDir').value.trim(),
+  };
+  document.getElementById('btnRenderOnly').disabled = true;
+  setStep('render', 'active', 'กำลัง render...');
+  setProgress(75);
+  log('🎬 Re-render...', 'accent');
+  try {
+    await fetch(getServerUrl() + '/api/render', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(opts)
+    });
+  } catch(e) {
+    log('✗ ' + e.message, 'error');
+    document.getElementById('btnRenderOnly').disabled = false;
+  }
+}
+
+// ── HTML display ───────────────────────────────────────
+function showGeneratedHtml() {
+  document.getElementById('codeOutput').textContent = generatedHtml;
+  const lines = generatedHtml.split('\n').length;
+  const info  = document.getElementById('codeInfo');
+  info.textContent = lines + ' lines';
+  info.style.display = '';
+  document.getElementById('btnCopy').disabled = false;
+  document.getElementById('btnSave').disabled = false;
+}
+
+function copyCode() {
+  if (!generatedHtml) return;
+  navigator.clipboard.writeText(generatedHtml)
+    .then(() => log('✓ Copy HTML แล้ว', 'success'));
+}
+
+function saveHtml() {
+  if (!generatedHtml) return;
+  const blob = new Blob([generatedHtml], { type: 'text/html' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'index.html';
+  a.click();
+  log('✓ Download index.html', 'success');
+}
+
+// ── Video player ───────────────────────────────────────
+function loadVideo(file, sizeMb) {
+  const wrap = document.getElementById('videoWrap');
+  if (!file) return;
+  const src = getServerUrl() + '/api/video?file=' + encodeURIComponent(file);
+  wrap.innerHTML = `
+    <video controls autoplay src="${src}"></video>
+    <div class="video-info">
+      <span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1" y="1" width="10" height="10" rx="2"/></svg>${sizeMb} MB</span>
+      <span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1 8l3-4 2 2 3-4 2 3" stroke-linecap="round" stroke-linejoin="round"/></svg>${file.split('/').pop()}</span>
+    </div>
+    <button class="btn-sm grn" onclick="downloadVideo('${src}','${file.split('/').pop()}')">
+      <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="1.4">
+        <path d="M5.5 1v7M2 6l3.5 3.5L9 6M1 10h9" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>Download MP4
+    </button>`;
+}
+
+function downloadVideo(src, name) {
+  const a = document.createElement('a');
+  a.href = src; a.download = name; a.click();
+}
+
+// ── History ────────────────────────────────────────────
+function addHistory(prompt) {
+  history.unshift({ prompt, status: 'running', time: new Date().toLocaleTimeString('th-TH') });
+  if (history.length > 20) history.pop();
+  renderHistory();
+}
+
+function updateHistory(status) {
+  if (history.length) history[0].status = status;
+  renderHistory();
+}
+
+function renderHistory() {
+  const el = document.getElementById('historyList');
+  if (!history.length) {
+    el.innerHTML = '<div class="empty-state">ยังไม่มีประวัติ<br>เริ่มสร้างวิดีโอแรก!</div>';
+    return;
+  }
+  el.innerHTML = history.map((item, i) => `
+    <div class="hi ${i===0?'active':''}" onclick="loadPrompt(${i})">
+      <div class="hi-prompt">${esc(item.prompt)}</div>
+      <div class="hi-meta">${item.time}
+        <span class="badge ${item.status==='done'?'ok':item.status==='error'?'err':''}">
+          ${item.status==='done'?'✓':item.status==='error'?'✗':'⟳'}
+        </span>
+      </div>
+    </div>`).join('');
+}
+
+function loadPrompt(i) {
+  document.getElementById('promptInput').value = history[i].prompt;
+  document.querySelectorAll('.hi').forEach((el,j) => el.classList.toggle('active', i===j));
+}
+
+// ── Boot ───────────────────────────────────────────────
+connectWS();
+
+// ── Resizable sidebar ─────────────────────────────────
+(function() {
+  const resizer = document.getElementById('resizerV');
+  const sidebar = document.getElementById('sidebar');
+  if (!resizer || !sidebar) return;
+
+  let startX = 0, startW = 0, dragging = false;
+
+  resizer.addEventListener('mousedown', e => {
+    dragging = true;
+    startX = e.clientX;
+    startW = sidebar.offsetWidth;
+    resizer.classList.add('dragging');
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  });
+
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const newW = Math.max(180, Math.min(420, startW + e.clientX - startX));
+    sidebar.style.width = newW + 'px';
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false;
+    resizer.classList.remove('dragging');
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+  });
+})();
+</script>
+</body>
+</html>

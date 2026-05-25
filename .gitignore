@@ -1,0 +1,5 @@
+node_modules/
+hf-project/
+hf-output/
+*.mp4
+*.log

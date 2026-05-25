@@ -1,0 +1,14 @@
+{
+  "name": "hyperframes-studio",
+  "version": "3.0.0",
+  "description": "HyperFrames Studio — Ollama + ComfyUI + Ken Burns pipeline",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "ffmpeg": "^0.0.4",
+    "ws": "^8.18.0"
+  }
+}
