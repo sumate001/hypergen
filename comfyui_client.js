@@ -46,16 +46,46 @@ function downloadFile(endpoint, destPath, host = DEFAULT_HOST, port = DEFAULT_PO
   });
 }
 
-// ── Build Flux Flat Illustration workflow ─────────────
-function buildFluxWorkflow(prompt, width = 1280, height = 720, seed = -1, model = 'flux1-schnell-fp8.safetensors') {
-  const actualSeed = seed < 0 ? Math.floor(Math.random() * 2**32) : seed;
-  const fullPrompt = [
-    prompt,
-    'flat illustration style', 'vector art', 'clean bold outlines',
-    'vibrant colors', 'simple shapes', 'Kurzgesagt style',
-    'educational infographic', '2D flat design', 'no text', 'no watermark', '4K'
-  ].join(', ');
-  const negPrompt = 'photorealistic, photo, 3D, realistic, blurry, dark, ugly, watermark, text, signature';
+// ── Style presets ─────────────────────────────────────
+const IMAGE_STYLES = {
+  flat: {
+    label: 'Flat Illustration',
+    positive: 'flat illustration style, vector art, clean bold outlines, vibrant colors, simple shapes, Kurzgesagt style, 2D flat design',
+    negative: 'photorealistic, photo, 3D, realistic, blurry, dark, ugly, watermark, text, signature',
+  },
+  anime: {
+    label: 'Anime / Ghibli',
+    positive: 'anime illustration, Studio Ghibli style, cel shading, vibrant colors, detailed background, Japanese animation, beautiful scenery, cinematic lighting',
+    negative: 'photorealistic, 3D render, ugly, watermark, text, dark, gritty',
+  },
+  manga: {
+    label: 'Manga (ขาวดำ)',
+    positive: 'manga style, black and white ink, screen tone, bold outlines, dramatic shading, Japanese manga, expressive character, comic panel',
+    negative: 'color, photorealistic, 3D, blurry, watermark, text overlay',
+  },
+  cartoon: {
+    label: 'Western Cartoon',
+    positive: 'cartoon style, thick black outlines, vibrant flat colors, Disney style, 2D animation, bold shapes, expressive, fun',
+    negative: 'photorealistic, 3D realistic, dark, ugly, watermark, text',
+  },
+  watercolor: {
+    label: 'Watercolor',
+    positive: 'watercolor painting, soft wet brushstrokes, pastel colors, artistic, impressionistic, paper texture, delicate, loose style',
+    negative: 'photorealistic, sharp hard edges, 3D, dark, ugly, watermark, text',
+  },
+  retro: {
+    label: 'Retro 80s Anime',
+    positive: 'retro anime style, 1980s Japanese animation, vintage, limited color palette, film grain, classic anime aesthetic, nostalgic',
+    negative: 'modern style, 3D, photorealistic, watermark, text',
+  },
+};
+
+// ── Build Flux workflow ───────────────────────────────
+function buildFluxWorkflow(prompt, width = 1280, height = 720, seed = -1, model = 'flux1-schnell-fp8.safetensors', style = 'flat') {
+  const actualSeed  = seed < 0 ? Math.floor(Math.random() * 2**32) : seed;
+  const styleConfig = IMAGE_STYLES[style] || IMAGE_STYLES.flat;
+  const fullPrompt  = [prompt, styleConfig.positive, 'no text', 'no watermark', '4K'].join(', ');
+  const negPrompt   = styleConfig.negative;
 
   return {
     "1": { "class_type": "CheckpointLoaderSimple", "inputs": { "ckpt_name": model } },
@@ -127,11 +157,12 @@ async function generateSceneImage(opts) {
   const {
     prompt, width = 1920, height = 1080, seed = -1,
     outputDir, model, onProgress = () => {},
-    host = DEFAULT_HOST, port = DEFAULT_PORT
+    host = DEFAULT_HOST, port = DEFAULT_PORT,
+    style = 'flat',
   } = opts;
 
   onProgress(`🎨 "${prompt.slice(0, 60)}..."`);
-  const workflow         = buildFluxWorkflow(prompt, width, height, seed, model || 'flux1-dev.safetensors');
+  const workflow         = buildFluxWorkflow(prompt, width, height, seed, model || 'flux1-dev.safetensors', style);
   const { images }       = await queueAndWait(workflow, 300000, onProgress, host, port);
   if (!images.length)      throw new Error('ComfyUI ไม่มี output images');
   const paths            = await downloadOutputs(images, outputDir, host, port);
@@ -161,4 +192,4 @@ async function getModels(host = DEFAULT_HOST, port = DEFAULT_PORT) {
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-module.exports = { generateSceneImage, testConnection, getModels, buildFluxWorkflow, DEFAULT_HOST, DEFAULT_PORT };
+module.exports = { generateSceneImage, testConnection, getModels, buildFluxWorkflow, IMAGE_STYLES, DEFAULT_HOST, DEFAULT_PORT };

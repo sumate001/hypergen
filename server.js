@@ -203,9 +203,9 @@ body { width:${width}px; height:${height}px; overflow:hidden; background:#111; f
 </div>
 <script>
 const masterTL = gsap.timeline({ paused: true });
-masterTL.from('#s1t', { opacity:0, y:50, duration:1.2, ease:'power2.out' }, 0);
-masterTL.from('#s2t', { opacity:0, y:50, duration:1.2, ease:'power2.out' }, 10);
-masterTL.from('#s3t', { opacity:0, y:50, duration:1.2, ease:'power2.out' }, 20);
+masterTL.from('#s1t', { opacity:0, y:20, duration:0.35, ease:'power2.out' }, 0);
+masterTL.from('#s2t', { opacity:0, y:20, duration:0.35, ease:'power2.out' }, 10);
+masterTL.from('#s3t', { opacity:0, y:20, duration:0.35, ease:'power2.out' }, 20);
 
 window.__timelines = {};
 window.__timelines["my-video"] = masterTL;
@@ -224,16 +224,18 @@ Output ONLY the complete HTML. No explanation. No markdown fences. No <think> bl
 }
 
 
-async function callOllama(host, model, systemPrompt, userPrompt, numPredict = 32768) {
+async function callOllama(host, model, systemPrompt, userPrompt, numPredict = 32768, think = undefined) {
   return new Promise((resolve, reject) => {
     const url = new URL(`${host}/api/generate`);
-    const body = JSON.stringify({
+    const bodyObj = {
       model,
       system: systemPrompt,
       prompt: userPrompt,
       stream: true,
       options: { temperature: 0.3, num_predict: numPredict }
-    });
+    };
+    if (think !== undefined) bodyObj.think = think;
+    const body = JSON.stringify(bodyObj);
 
     const mod = url.protocol === 'https:' ? require('https') : require('http');
     const req = mod.request({
@@ -286,6 +288,18 @@ function extractHtml(raw) {
   return html;
 }
 
+// ── Post-process: cap transition durations ────────────────────
+// Ollama มักเพิกเฉยต่อ timing instruction — fix ทีหลังแทน
+// Rule: duration 0.4s–2.5s → 0.35s (fade/transition เท่านั้น)
+//       >2.5s ปล่อยไว้ — hold duration หรือ Ken Burns
+function fixAnimationDurations(html) {
+  return html.replace(/\bduration\s*:\s*(\d+(?:\.\d+)?)/g, (match, val) => {
+    const n = parseFloat(val);
+    if (n >= 0.4 && n <= 2.5) return 'duration:0.35';
+    return match;
+  });
+}
+
 // ── HyperFrames render ────────────────────────────────────────
 function runHyperframes(args, cwd) {
   return new Promise((resolve, reject) => {
@@ -318,11 +332,14 @@ async function runPipeline(opts) {
     prompt, width = 1920, height = 1080,
     duration = 30, fps = 30,
     ollamaHost  = CONFIG.ollamaHost,
-    ollamaModel = CONFIG.ollamaModel,
-    comfyHost   = CONFIG.comfyHost,
-    comfyPort   = CONFIG.comfyPort,
-    comfyModel  = CONFIG.comfyModel,
+    ollamaModel  = CONFIG.ollamaModel,
+    comfyHost    = CONFIG.comfyHost,
+    comfyPort    = CONFIG.comfyPort,
+    comfyModel   = CONFIG.comfyModel,
+    imageStyle   = 'flat',
   } = opts;
+  const styleConfig = comfy.IMAGE_STYLES[imageStyle] || comfy.IMAGE_STYLES.flat;
+  logBroadcast('info', `Image Style : ${styleConfig.label}`);
 
   // Always resolve to absolute paths
   const projectDir = path.resolve(opts.projectDir || CONFIG.projectDir);
@@ -344,18 +361,20 @@ async function runPipeline(opts) {
     const scriptPrompt = `Write a Thai educational YouTube video script as JSON only.
 Topic: "${prompt}"
 Scenes: exactly ${sceneCount} scenes, ${sceneSec}s each (total ${duration}s).
+Visual style: ${styleConfig.label} — ${styleConfig.positive.split(',').slice(0,3).join(',')}
 
 Output ONLY this JSON structure, no explanation, no markdown, no <think>:
-{"title":"Thai title","scenes":[{"id":1,"startTime":0,"duration":${sceneSec},"narration":"Thai text max 20 words","imagePrompt":"English scene description for flat illustration, no text in image"},{"id":2,"startTime":${sceneSec},"duration":${sceneSec},"narration":"...","imagePrompt":"..."}]}
+{"title":"Thai title","scenes":[{"id":1,"startTime":0,"duration":${sceneSec},"narration":"Thai text","imagePrompt":"English scene description in ${styleConfig.label} style, no text in image"},{"id":2,"startTime":${sceneSec},"duration":${sceneSec},"narration":"...","imagePrompt":"..."}]}
 
 Rules:
-- narration: Thai, max 20 words per scene
-- imagePrompt: English only, describe visual scene content specifically
+- narration: Thai, 30-38 words per scene — อธิบายให้ครบใจความ ไม่ห้วน ไม่ยาวเกิน อ่านได้สบายใน 10 วินาที
+- imagePrompt: English only, describe visual scene in ${styleConfig.label} style specifically
 - Continue pattern for all ${sceneCount} scenes
 - Output must be valid complete JSON`;
 
     const t0 = Date.now();
-    const { text: scriptRaw } = await callOllama(ollamaHost, ollamaModel, '', scriptPrompt, 16384);
+    // think:false — qwen3 ไม่ต้องคิด output JSON ตรงๆ เลย
+    const { text: scriptRaw } = await callOllama(ollamaHost, ollamaModel, '', scriptPrompt, 16384, false);
     const elapsed1 = ((Date.now() - t0) / 1000).toFixed(1);
     logBroadcast('success', `✓ Script เสร็จ ใน ${elapsed1}s`);
 
@@ -367,7 +386,14 @@ Rules:
         .replace(/```json|```/g, '')
         .trim();
       // หา JSON object ที่ใหญ่ที่สุด
-      const jsonMatch = clean.match(/\{[\s\S]*\}/);
+      let jsonMatch = clean.match(/\{[\s\S]*\}/);
+      // Fallback: qwen3 บางครั้งเก็บ JSON ไว้ใน <think> block ทั้งหมด
+      // ให้หาใน raw text (รวม think) แทน
+      if (!jsonMatch) {
+        logBroadcast('warn', '⚠ JSON ไม่พบหลังตัด think — ค้นใน raw text...');
+        const rawClean = scriptRaw.replace(/```json|```/g, '').trim();
+        jsonMatch = rawClean.match(/\{[\s\S]*\}/);
+      }
       if (!jsonMatch) throw new Error('ไม่พบ JSON ใน response');
       let jsonStr = jsonMatch[0];
       // ถ้า JSON ถูกตัดกลางคัน ให้พยายาม repair
@@ -439,12 +465,13 @@ Rules:
       try {
         const imgPath = await comfy.generateSceneImage({
           prompt:    scene.imagePrompt,
-          width:     1280,  // safe สำหรับ RTX 3080 10GB
-          height:    720,   // HyperFrames scale ขึ้นเป็น 1920x1080 ได้เอง
+          width:     1280,
+          height:    720,
           outputDir: sceneDir,
           model:     comfyModel,
           host:      comfyHost,
           port:      comfyPort,
+          style:     imageStyle,
           onProgress: msg => logBroadcast('info', `  ${msg}`)
         });
         imagePaths.push({ sceneId: i+1, path: imgPath, filename: path.basename(imgPath) });
@@ -472,26 +499,36 @@ Rules:
     const hasAudio = audioPaths.some(a => a?.path);
 
     const htmlSystemPrompt = buildSystemPrompt(width, height, duration, fps);
-    const htmlUserPrompt = `Create a COMPACT HyperFrames HTML for "${script.title}" (${sceneCount} scenes, ${duration}s).
+    const htmlUserPrompt = `Create a HyperFrames HTML for "${script.title}" (${sceneCount} scenes, ${duration}s total, ${sceneSec}s each).
 
-SCENES:
+SCENES (S=start, D=${sceneSec}):
 ${sceneInfo}
 
-RULES (write minimal code — no comments, no blank lines):
-- ONE <img class="clip" src="scenes/FILE" data-start="N" data-duration="N" data-track-index="N" style="position:absolute;width:100%;height:100%;object-fit:cover"> per scene
-- ONE <div class="clip" id="subN" ...> subtitle per scene (position:absolute;bottom:60px;width:100%;text-align:center)
-${hasAudio ? '- ONE <audio class="clip" src="audio/FILE" data-start="N" data-duration="N" data-track-index="N"> per scene' : ''}
-- ONE masterTL with ALL animations (Ken Burns scale 1→1.08, subtitle fade, crossfade)
-- MUST end with:
+COPY THIS EXACT STRUCTURE per scene (replace S with scene start, N with track index, fill in filenames and text):
+
+<!-- image -->
+<img class="clip" src="scenes/FILE" data-start="S" data-duration="${sceneSec}" data-track-index="N" style="position:absolute;width:100%;height:100%;object-fit:cover">
+<!-- subtitle — data-duration MUST be ${sceneSec}, NEVER shorter -->
+<div class="clip" id="subN" data-start="S" data-duration="${sceneSec}" data-track-index="N" style="position:absolute;bottom:60px;width:100%;text-align:center;opacity:0;color:#fff;font-size:34px;text-shadow:0 2px 8px rgba(0,0,0,.85);padding:0 60px">NARRATION</div>
+${hasAudio ? `<!-- audio -->\n<audio class="clip" src="audio/FILE" data-start="S" data-duration="${sceneSec}" data-track-index="N">` : ''}
+
+GSAP in ONE masterTL — copy this pattern per scene:
+masterTL.fromTo('img selector', {scale:1,transformOrigin:'center center'}, {scale:1.1,duration:${sceneSec},ease:'none'}, S);
+masterTL.from('#subN', {opacity:0,y:15,duration:0.35,ease:'power2.out'}, S);
+masterTL.to('#subN',   {opacity:0,    duration:0.35,ease:'power2.in'},  S+${sceneSec}-0.4);
+
+END with:
 window.__timelines={};window.__timelines["my-video"]=masterTL;
 window.__hf={duration:${duration},seek(t){masterTL.seek(t,false);}};
 
-Write the shortest valid HTML possible. No comments. No blank lines. Output ONLY HTML.`;
+Output ONLY complete HTML. No comments. No blank lines.`;
 
     const { text: htmlRaw, tokens: htmlTokens } = await callOllama(ollamaHost, ollamaModel, htmlSystemPrompt, htmlUserPrompt);
     logBroadcast('success', `✓ HTML generate เสร็จ — ${htmlTokens} tokens`);
 
     let html = extractHtml(htmlRaw);
+    html = fixAnimationDurations(html);
+    logBroadcast('info', '✓ ปรับ animation durations → 0.35s');
     if (!html.includes('id="stage"')) logBroadcast('warn', '⚠ ไม่พบ stage div');
 
     // ── Safety inject: ถ้า window.__hf หายไป (token cutoff) ให้ inject ก่อน </script> สุดท้าย

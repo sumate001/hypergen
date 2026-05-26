@@ -305,6 +305,20 @@ video{max-width:100%;max-height:320px;border-radius:var(--radius);border:1px sol
     </div>
 
     <div class="section">
+      <div class="sec-title">สไตล์ภาพ</div>
+      <label>สไตล์การ์ตูน</label>
+      <select id="imageStyle" onchange="updateStyleHint()">
+        <option value="flat">🎨 Flat Illustration (Kurzgesagt)</option>
+        <option value="anime">🌸 Anime / Ghibli</option>
+        <option value="manga">🖤 Manga (ขาวดำ)</option>
+        <option value="cartoon">🎠 Western Cartoon</option>
+        <option value="watercolor">💧 Watercolor</option>
+        <option value="retro">📼 Retro 80s Anime</option>
+      </select>
+      <div class="hint" id="styleHint">ภาพ vector art เส้นชัด สีสด สไตล์สารคดี YouTube</div>
+    </div>
+
+    <div class="section">
       <div class="sec-title">TTS (เสียงพากย์)</div>
       <label>Host IP (เครื่อง ComfyUI)</label>
       <div class="path-row">
@@ -325,7 +339,7 @@ video{max-width:100%;max-height:320px;border-radius:var(--radius);border:1px sol
       <label>ความเร็ว</label>
       <select id="ttsRate">
         <option value="-10%">ช้า (-10%)</option>
-        <option value="+0%" selected>ปกติ (0%)</option>
+        <option value="+0%" selected>ปกติ (0%) ★</option>
         <option value="+10%">เร็ว (+10%)</option>
         <option value="+20%">เร็วมาก (+20%)</option>
       </select>
@@ -370,7 +384,15 @@ video{max-width:100%;max-height:320px;border-radius:var(--radius);border:1px sol
     </div>
 
     <div class="section" style="border-bottom:none;flex:1">
-      <div class="sec-title">ประวัติ</div>
+      <div style="display:flex;align-items:center;margin-bottom:9px">
+        <span class="sec-title" style="margin-bottom:0">ประวัติ</span>
+        <div style="flex:1"></div>
+        <button class="btn-icon" onclick="clearHistory()" title="ล้างประวัติทั้งหมด" style="width:22px;height:22px">
+          <svg width="10" height="10" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M2 2l7 7M9 2L2 9" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
       <div class="history-list" id="historyList">
         <div class="empty-state">ยังไม่มีประวัติ<br>เริ่มสร้างวิดีโอแรก!</div>
       </div>
@@ -488,7 +510,7 @@ video{max-width:100%;max-height:320px;border-radius:var(--radius);border:1px sol
 let ws = null;
 let generatedHtml = '';
 let currentVideoFile = '';
-let history = [];
+let history = JSON.parse(localStorage.getItem('hf_history') || '[]');
 let isRunning = false;
 let reconnectTimer = null;
 
@@ -557,7 +579,7 @@ function handleWsMsg(msg) {
       document.getElementById('btnGen').disabled = false;
       document.getElementById('btnRenderOnly').disabled = false;
       loadVideo(currentVideoFile, msg.sizeMb);
-      updateHistory('done');
+      updateHistory('done', { outputFile: msg.outputFile, sizeMb: msg.sizeMb });
       showTab('video');
       document.getElementById('videoBadge').style.display = '';
       break;
@@ -754,6 +776,7 @@ async function startPipeline() {
     ttsPort:     parseInt(document.getElementById('ttsPort').value) || 8189,
     ttsVoice:    document.getElementById('ttsVoice').value.trim(),
     ttsRate:     document.getElementById('ttsRate').value.trim(),
+    imageStyle:  document.getElementById('imageStyle').value,
     projectDir:  document.getElementById('projectDir').value.trim(),
     outputDir:   document.getElementById('outputDir').value.trim(),
   };
@@ -863,14 +886,33 @@ function downloadVideo(src, name) {
 }
 
 // ── History ────────────────────────────────────────────
+function saveHistory() {
+  localStorage.setItem('hf_history', JSON.stringify(history.slice(0, 50)));
+}
+
+function fmtTs(ts) {
+  const d = new Date(ts);
+  return d.toLocaleDateString('th-TH', { month: 'short', day: 'numeric' }) + ' ' +
+         d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+}
+
 function addHistory(prompt) {
-  history.unshift({ prompt, status: 'running', time: new Date().toLocaleTimeString('th-TH') });
-  if (history.length > 20) history.pop();
+  history.unshift({ id: Date.now(), prompt, status: 'running', ts: Date.now(), outputFile: null, sizeMb: null });
+  if (history.length > 50) history.pop();
+  saveHistory();
   renderHistory();
 }
 
-function updateHistory(status) {
-  if (history.length) history[0].status = status;
+function updateHistory(status, extra = {}) {
+  if (history.length) Object.assign(history[0], { status, ...extra });
+  saveHistory();
+  renderHistory();
+}
+
+function clearHistory() {
+  if (!confirm('ล้างประวัติทั้งหมด?')) return;
+  history = [];
+  saveHistory();
   renderHistory();
 }
 
@@ -881,23 +923,51 @@ function renderHistory() {
     return;
   }
   el.innerHTML = history.map((item, i) => `
-    <div class="hi ${i===0?'active':''}" onclick="loadPrompt(${i})">
+    <div class="hi" onclick="loadPrompt(${i})">
       <div class="hi-prompt">${esc(item.prompt)}</div>
-      <div class="hi-meta">${item.time}
+      <div class="hi-meta" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+        <span>${item.ts ? fmtTs(item.ts) : (item.time || '')}</span>
         <span class="badge ${item.status==='done'?'ok':item.status==='error'?'err':''}">
           ${item.status==='done'?'✓':item.status==='error'?'✗':'⟳'}
         </span>
+        ${item.status==='done' && item.outputFile
+          ? `<button class="btn-sm" style="padding:1px 6px;font-size:9px;line-height:1.4;margin-left:auto"
+               onclick="event.stopPropagation();loadHistoryVideo(${i})">▶ Load</button>`
+          : ''}
       </div>
     </div>`).join('');
 }
 
 function loadPrompt(i) {
   document.getElementById('promptInput').value = history[i].prompt;
-  document.querySelectorAll('.hi').forEach((el,j) => el.classList.toggle('active', i===j));
+}
+
+function loadHistoryVideo(i) {
+  const item = history[i];
+  if (!item || !item.outputFile) return;
+  currentVideoFile = item.outputFile;
+  loadVideo(item.outputFile, item.sizeMb || '?');
+  showTab('video');
+  log(`📂 โหลดวิดีโอจากประวัติ: ${item.outputFile.split('/').pop()}`, 'accent');
+}
+
+// ── Style hint ─────────────────────────────────────────
+const STYLE_HINTS = {
+  flat:       'ภาพ vector art เส้นชัด สีสด สไตล์สารคดี YouTube',
+  anime:      'ภาพอนิเมะ สีสวย แสงนุ่ม สไตล์ Ghibli / Demon Slayer',
+  manga:      'ภาพขาวดำ เส้นหมึก screen tone สไตล์มังงะญี่ปุ่น',
+  cartoon:    'การ์ตูน Western เส้นหนา สีแบน สไตล์ Disney / CN',
+  watercolor: 'ภาพสีน้ำ붓แปรงนุ่ม สีพาสเทล ดูเป็นศิลปะ',
+  retro:      'อนิเมะยุค 80s วินเทจ สีจำกัด มีฟิล์มเกรน',
+};
+function updateStyleHint() {
+  const val  = document.getElementById('imageStyle').value;
+  document.getElementById('styleHint').textContent = STYLE_HINTS[val] || '';
 }
 
 // ── Boot ───────────────────────────────────────────────
 connectWS();
+renderHistory();
 
 // ── Resizable sidebar ─────────────────────────────────
 (function() {
